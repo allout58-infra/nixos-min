@@ -1,8 +1,13 @@
 # AGENTS.md — `nixos-min`
 
 Single-host flake for **`min`**, the public-facing Linode that serves
-`jameshollowell.com`. Read `INVENTORY.md` first: it records the Ubuntu host
-this replaces and the reasoning behind every keep/drop decision.
+`jameshollowell.com`.
+
+> **`INVENTORY.md` is deliberately NOT in this repo** (see `.gitignore`). It
+> records the Ubuntu host this replaces -- private addressing, tailnet
+> topology, and where every secret was found -- and is kept locally alongside
+> this checkout. References to it below point at that local copy. Read it
+> first; it carries the reasoning behind every keep/drop decision here.
 
 **This host does not exist yet.** The config builds, but nothing has been
 deployed. See "Cutover" below.
@@ -127,8 +132,8 @@ Note that `nix flake lock` will refuse to write a lock file with that override
 - **`stateVersion = "26.05"`**, not the `"24.05"` copied across the rest of the
   fleet. This is a fresh install; claiming an older release would select stale
   defaults, including PostgreSQL's major version.
-- **Authelia was dropped, not ported.** It guarded nothing — see `INVENTORY.md`
-  §3. `track.` keeps HTTP basic auth, with rotated credentials.
+- **Authelia was dropped, not ported.** It guarded nothing — see the local
+  `INVENTORY.md` §3. `track.` keeps HTTP basic auth, with rotated credentials.
 - **Dendrite stays, despite upstream being in maintenance mode** (no release in
   ~15 months, still beta, no MSC4186/MSC3861 so Element X will not work
   properly). There is no supported Dendrite→Synapse migration and switching
@@ -147,8 +152,8 @@ Note that `nix flake lock` will refuse to write a lock file with that override
 
 ## Cutover
 
-The runbook lives in `INVENTORY.md` §9 plus the plan this repo was written
-from. Short version, and the order matters:
+The runbook lives in the local `INVENTORY.md` §9 plus the plan this repo was
+written from. Short version, and the order matters:
 
 1. Back up the old host and **verify a restore** — it has no backups today.
 2. Provision a 2 GB Linode **in the same datacenter** (the IP swap requires it);
