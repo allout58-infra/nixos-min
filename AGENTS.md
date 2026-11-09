@@ -162,7 +162,10 @@ from. Short version, and the order matters:
 6. Create the `restic` user on the TrueNAS box; `restic init`; back up; restore
    a file.
 7. Verify on the temporary IP: certificates issued, `photos.` resolves
-   `nixos-media` over MagicDNS, Dendrite serves `/_matrix/key/v2/server`.
+   `nixos-media` over MagicDNS, and Dendrite serves `/_matrix/key/v2/server`
+   returning **key id `ed25519:UJumYz`** / public key
+   `k/VngoToj7JT7SHtxhAmXCom6pPLPoaueJTKGz6Rs1Y`. A different key means the
+   signing key was not migrated and federation will silently break.
 8. Restore the `dendrite` database; confirm rooms and history.
 9. Rename the old tailnet node to `min-old`; the new box joins as `min`.
 10. **Linode IP swap.** Then run the Matrix federation tester.
