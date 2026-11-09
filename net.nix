@@ -1,0 +1,60 @@
+{lib, ...}: {
+  # Linode hands out IPv4 by DHCP and IPv6 by SLAAC. The old host did this with
+  # netplan + systemd-networkd and a bare `dhcp4: yes`; this is the same thing
+  # declared properly. Matching on "en*" rather than a fixed name avoids
+  # depending on whether the virtio NIC comes up as eth0 or enp0s3.
+  systemd.network = {
+    enable = true;
+    networks."10-wan" = {
+      matchConfig.Name = "en*";
+      networkConfig = {
+        DHCP = "ipv4";
+        IPv6AcceptRA = true;
+      };
+      linkConfig.RequiredForOnline = "routable";
+    };
+  };
+  networking.useNetworkd = true;
+  networking.useDHCP = false;
+
+  # nftables rather than the legacy iptables backend. The old box ran ufw with
+  # a ruleset nobody could read back (it needed root, and the effective policy
+  # was permissive enough that 80/443/22/8008/8448/3000 were all world-open).
+  networking.nftables.enable = true;
+
+  networking.firewall = {
+    # Public surface is exactly the reverse proxy. Nothing else.
+    #
+    # Note what is NOT here: 22 (SSH is tailnet-only, see below), and
+    # 8008/8448/3000, which the old host published on 0.0.0.0 -- Dendrite's
+    # client API was reachable from the internet over plain HTTP, bypassing
+    # the proxy entirely. Dendrite still listens on :8008 (its NixOS module
+    # has no bind-address option), but with those ports absent here it is
+    # reachable only over the trusted tailscale0 interface.
+    allowedTCPPorts = [80 443];
+  };
+
+  # SSH is reachable over Tailscale only.
+  #
+  # This is done with the firewall, not `listenAddresses`: binding sshd to the
+  # tailnet address would mean sshd cannot start until tailscaled has brought
+  # the interface up and assigned it, which is a boot-order race on a box whose
+  # only other way in is a serial console. Instead sshd listens everywhere and
+  # port 22 is simply never opened on a public interface -- net/tailscale.nix
+  # already sets trustedInterfaces = ["tailscale0"], which accepts everything
+  # arriving over the tailnet.
+  #
+  # `nixos-common.workloads.ssh` sets openFirewall = true, which would punch 22
+  # through on every interface, so it has to be forced back off here.
+  #
+  # The old host had PasswordAuthentication yes on a public IP and accumulated
+  # 217 MB of failed-login records in btmp. Linode's LISH serial console is the
+  # break-glass path if Tailscale ever fails to come up.
+  services.openssh.openFirewall = lib.mkForce false;
+
+  # /var/log/journal reached 1.2 GB on a 25 GB disk. Cap it.
+  services.journald.extraConfig = ''
+    SystemMaxUse=512M
+    MaxRetentionSec=1month
+  '';
+}

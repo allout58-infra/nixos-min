@@ -1,0 +1,125 @@
+{
+  "nodes": {
+    "agenix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792507013,
+        "narHash": "sha256-8tKjSQajD3mUND1GaAuaWTcuyUpgcGsh5V+l4ibzC7U=",
+        "owner": "ryantm",
+        "repo": "agenix",
+        "rev": "5e5b88a0c8e56f291a108c2fe9934054d9745b2e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ryantm",
+        "repo": "agenix",
+        "type": "github"
+      }
+    },
+    "allout58-dotfiles": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1720471600,
+        "narHash": "sha256-Ck+Vg95nxdqJFtp6MVdhTV7RWw1XfGh0swxHdT27xkk=",
+        "owner": "allout58",
+        "repo": "dotfiles",
+        "rev": "ed82212c5923b715384079666a15e62c1cdf846b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "allout58",
+        "ref": "main",
+        "repo": "dotfiles",
+        "type": "github"
+      }
+    },
+    "disko": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792526520,
+        "narHash": "sha256-3hSJlv8mUVnZPMWK2+CM7a9O+nR6Z4mCh27NfLCmTPc=",
+        "owner": "nix-community",
+        "repo": "disko",
+        "rev": "cedd626e11b635470fa6f9fdb8ad79b0075dd7f9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "disko",
+        "type": "github"
+      }
+    },
+    "nixos-common": {
+      "inputs": {
+        "agenix": [
+          "agenix"
+        ],
+        "allout58-dotfiles": "allout58-dotfiles",
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1789331929,
+        "narHash": "sha256-CrQKtf5FTo6rqsARePAOPSLh/kw7C2DuMW+JqxEtH6U=",
+        "owner": "allout58-infra",
+        "repo": "nixos-common",
+        "rev": "202c7ab4492d26cab6fa8f6b5b8f23f208cc84b3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "allout58-infra",
+        "repo": "nixos-common",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1767313136,
+        "narHash": "sha256-16KkgfdYqjaeRGBaYsNrhPRRENs0qzkQVUooNHtoy2w=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "ac62194c3917d5f474c1a844b6fd6da2db95077d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-25.05",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1793865203,
+        "narHash": "sha256-/cpdPHaySDIyCgZI6EWngiM6jK3YLUNzv1b7lTzy6Bk=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c56a87d8e41ce69bd2af57eb35dcc117a9dfca33",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.05",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "agenix": "agenix",
+        "disko": "disko",
+        "nixos-common": "nixos-common",
+        "nixpkgs": "nixpkgs_2"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
