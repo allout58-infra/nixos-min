@@ -25,12 +25,16 @@
   networking.firewall = {
     # Public surface is exactly the reverse proxy. Nothing else.
     #
-    # Note what is NOT here: 22 (SSH is tailnet-only, see below), and
-    # 8008/8448/3000, which the old host published on 0.0.0.0 -- Dendrite's
-    # client API was reachable from the internet over plain HTTP, bypassing
-    # the proxy entirely. Dendrite still listens on :8008 (its NixOS module
-    # has no bind-address option), but with those ports absent here it is
-    # reachable only over the trusted tailscale0 interface.
+    # Note what is NOT here: 22 (SSH is tailnet-only, see below), and the
+    # application ports. Dendrite still listens on :8008 -- its NixOS module
+    # has no bind-address option -- but with that port absent from this list
+    # it is reachable only over the trusted tailscale0 interface, never from
+    # the internet.
+    #
+    # This is also why there is no container runtime on this host. A container
+    # engine inserts its own DNAT and FORWARD rules ABOVE the firewall's, so a
+    # published port silently defeats the rules below. With everything running
+    # as a native service, this list is the whole story.
     allowedTCPPorts = [80 443];
   };
 
