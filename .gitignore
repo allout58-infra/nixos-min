@@ -4,3 +4,4 @@ result-*
 # Local-only: records the old host in detail (private IPs, tailnet topology,
 # secret file locations). Deliberately not committed.
 INVENTORY.md
+HANDOFF.md
