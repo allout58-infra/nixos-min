@@ -1,7 +1,7 @@
 # agenix rules for secrets specific to the `min` host.
 #
 # Shared secrets (cloudflare-dns-challenge, restic-repo-password,
-# jhollowell-email, tailscale-auth) live in nixos-common/secrets/ and are not
+# tailscale-auth) live in nixos-common/secrets/ and are not
 # repeated here.
 #
 # Workflow (see nixos-common/secrets/secrets.nix for the same notes):
@@ -37,4 +37,9 @@ in {
   # dedicated keypair; the public half must be authorized for the `restic` user
   # on 192.168.2.20.
   "restic-ssh-key.age".publicKeys = recipients;
+
+  # Fastmail app password (SMTP access) for alerts.nix. The file contains just
+  # the password. Create at Fastmail -> Settings -> Privacy & Security ->
+  # App passwords.
+  "fastmail-smtp.age".publicKeys = recipients;
 }

@@ -162,7 +162,10 @@ written from. Short version, and the order matters:
 4. Add the new host key to `nixos-common/secrets/secret-inputs.nix` and
    `allSystems`, then rekey — including `restic-repo-password.age`, which is
    currently encrypted only to `nix-media` and the user keys.
-5. Replace the four placeholder secrets in `secrets/` with real values.
+5. Replace the four placeholder secrets in `secrets/` with real values, and
+   create `fastmail-smtp.age` (a Fastmail SMTP app password, used by
+   `alerts.nix`; it does not exist yet, so the config will not evaluate
+   until it does).
    **The Dendrite signing key must be the migrated `matrix-key.pem`.**
 6. Create the `restic` user on the TrueNAS box; `restic init`; back up; restore
    a file.

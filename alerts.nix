@@ -4,8 +4,8 @@
   pkgs,
   ...
 }: let
-  toAddress = "jamesthollowell@gmail.com";
-  fromAddress = "jamesthollowell@gmail.com";
+  toAddress = "james@jbhollowell.com";
+  fromAddress = "james@jbhollowell.com";
 
   notify = unit: {onFailure = ["notify-failure@${unit}.service"];};
 in {
@@ -23,10 +23,9 @@ in {
   # a 2 GiB box.
   # ---------------------------------------------------------------------------
 
-  # ASSUMPTION TO VERIFY: this treats the existing `jhollowell-email` agenix
-  # secret (nixos-common/secrets/my-email.age) as a Gmail app password for
-  # jamesthollowell@gmail.com. If that file actually holds something else, this
-  # is the one thing here that needs changing -- test after deploy with
+  # Sends through Fastmail. `fastmail-smtp` is a Fastmail app password with SMTP
+  # access (Settings -> Privacy & Security -> App passwords). The From address
+  # must be an address or alias on that account. Test after deploy with
   # `systemctl start notify-failure@nginx.service` and check the mail arrives.
   programs.msmtp = {
     enable = true;
@@ -38,12 +37,14 @@ in {
       auth = "on";
     };
     accounts.default = {
-      host = "smtp.gmail.com";
+      host = "smtp.fastmail.com";
       from = fromAddress;
       user = fromAddress;
-      passwordeval = "${pkgs.coreutils}/bin/cat ${config.age.secrets."jhollowell-email".path}";
+      passwordeval = "${pkgs.coreutils}/bin/cat ${config.age.secrets."fastmail-smtp".path}";
     };
   };
+
+  age.secrets."fastmail-smtp".file = ./secrets/fastmail-smtp.age;
 
   systemd.services = lib.mkMerge [
     {
