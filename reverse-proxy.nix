@@ -46,6 +46,11 @@ in {
       acmeSSL = {
         forceSSL = true;
         enableACME = true;
+        # enableACME alone gives every cert an HTTP-01 webroot, and a cert with
+        # a webroot ignores security.acme.defaults.dnsProvider -- so the
+        # DNS-01 setup above would be silently bypassed and certs could only
+        # issue after the IP swap. null means "inherit from security.acme".
+        acmeRoot = null;
       };
     in {
       # Apex. Serves the Matrix delegation and nothing else -- anything else

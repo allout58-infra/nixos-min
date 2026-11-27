@@ -8,6 +8,13 @@
   fromAddress = "james@jbhollowell.com";
 
   notify = unit: {onFailure = ["notify-failure@${unit}.service"];};
+
+  # At most one email per unit per window. With Restart=on-failure, systemd
+  # passes through the failed state -- and fires OnFailure= -- on EVERY
+  # restart, so a crash-looping service would otherwise mail every ~30s
+  # forever. Failures inside the window are counted and reported in the next
+  # email rather than dropped silently.
+  cooldownSeconds = 6 * 60 * 60;
 in {
   # ---------------------------------------------------------------------------
   # Failure alerting.
@@ -54,16 +61,34 @@ in {
         description = "Email notification for failed unit %i";
         serviceConfig = {
           Type = "oneshot";
+          # /var/lib/notify-failure: per-unit "last sent" stamps and suppressed
+          # counts, persisted so a reboot does not reset the cooldown.
+          StateDirectory = "notify-failure";
           ExecStart = let
             script = pkgs.writeShellScript "notify-failure" ''
               set -euo pipefail
+              PATH=${lib.makeBinPath [pkgs.coreutils]}
               unit="$1"
+              sent="$STATE_DIRECTORY/$unit.sent"
+              count="$STATE_DIRECTORY/$unit.suppressed"
+
+              now=$(date +%s)
+              if [ -e "$sent" ] && [ $(( now - $(stat -c %Y "$sent") )) -lt ${toString cooldownSeconds} ]; then
+                echo $(( $(cat "$count" 2>/dev/null || echo 0) + 1 )) > "$count"
+                echo "suppressed: $unit failed within the cooldown window"
+                exit 0
+              fi
+              suppressed=$(cat "$count" 2>/dev/null || echo 0)
+
               {
                 echo "To: ${toAddress}"
                 echo "From: min <${fromAddress}>"
                 echo "Subject: [min] $unit failed"
                 echo
-                echo "Unit $unit entered a failed state at $(${pkgs.coreutils}/bin/date -Is)."
+                echo "Unit $unit entered a failed state at $(date -Is)."
+                if [ "$suppressed" -gt 0 ]; then
+                  echo "It also failed $suppressed more time(s) since the last email (at most one per ${toString (cooldownSeconds / 3600)}h per unit)."
+                fi
                 echo
                 echo "--- systemctl status ---"
                 ${pkgs.systemd}/bin/systemctl status --full --no-pager "$unit" 2>&1 | ${pkgs.coreutils}/bin/head -n 40 || true
@@ -71,6 +96,11 @@ in {
                 echo "--- last 50 journal lines ---"
                 ${pkgs.systemd}/bin/journalctl -u "$unit" --no-pager --lines 50 2>&1 || true
               } | ${pkgs.msmtp}/bin/msmtp --read-recipients
+
+              # Only reached if msmtp succeeded (set -e + pipefail), so a failed
+              # send does not start a cooldown that hides the next failure.
+              touch "$sent"
+              rm -f "$count"
             '';
           in "${script} %i";
         };

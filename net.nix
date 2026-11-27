@@ -56,6 +56,19 @@
   # break-glass path if Tailscale ever fails to come up.
   services.openssh.openFirewall = lib.mkForce false;
 
+  # Accept the 192.168.0.0/16 subnet route that `arrs` advertises. Without it
+  # the NAS (backups) and the home LAN's split-DNS resolver are unreachable --
+  # Tailscale leaves RouteAll off by default on Linux. extraSetFlags (not
+  # extraUpFlags) so it is re-applied on every start, not only at first login;
+  # "client" also loosens rp_filter, which subnet routes need.
+  #
+  # Set here rather than in nixos-common's net.tailscale: hosts that sit ON the
+  # LAN (nixos-media) must not route their own subnet via the tailnet.
+  services.tailscale = {
+    useRoutingFeatures = "client";
+    extraSetFlags = ["--accept-routes"];
+  };
+
   # /var/log/journal reached 1.2 GB on a 25 GB disk. Cap it.
   services.journald.extraConfig = ''
     SystemMaxUse=512M
