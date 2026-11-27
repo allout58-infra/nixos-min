@@ -66,11 +66,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1795809901,
-        "narHash": "sha256-dATTSLrdRbexQmIfukDeiOx6SqeyyM8llABBRMSYcfE=",
+        "lastModified": 1795814421,
+        "narHash": "sha256-vRKWC+6yuwB7qKQ9W0T1dLIctKqn8315NVseCsX9ojM=",
         "owner": "allout58-infra",
         "repo": "nixos-common",
-        "rev": "35ebbec12ef92291f37fa6b289cf97298e8eea94",
+        "rev": "85bdbc2d82b64ae45f5bcd730444370849e8f24e",
         "type": "github"
       },
       "original": {

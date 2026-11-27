@@ -24,4 +24,10 @@
   system.stateVersion = "26.05";
 
   programs.nh.flake = "github:allout58-infra/nixos-min";
+
+  # Lets `nixos-rebuild --target-host jhollowell@min` copy a closure built on
+  # the laptop; without it the daemon rejects unsigned paths from non-root
+  # users. Trusted Nix users are root-equivalent, which adds nothing here:
+  # jhollowell already has NOPASSWD sudo (nixos-common users module).
+  nix.settings.trusted-users = ["jhollowell"];
 }
