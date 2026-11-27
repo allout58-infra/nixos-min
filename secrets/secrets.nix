@@ -9,15 +9,17 @@
 #   nix run github:ryantm/agenix -- -e "<file>.age"     # create or edit
 #   nix run github:ryantm/agenix -- -r                  # rekey after editing this file
 #
-# `min` does not exist yet. Until it is installed and its host key is added to
-# nixos-common/secrets/secret-inputs.nix, these are encrypted to the user keys
-# only -- which means they can be authored now but CANNOT be decrypted by the
-# host. Adding the host key and rekeying is a step in the cutover runbook.
+# min's SSH host key was generated off-host BEFORE install and placed with
+# `nixos-anywhere --extra-files`, so it is already in secret-inputs.nix and
+# these decrypt on first boot. This ordering is load-bearing: SSH is
+# tailnet-only, and tailscale-auth.age must be readable by the host for it to
+# join the tailnet at all. Re-installing means reusing that same key (or
+# adding the new one and rekeying) BEFORE the install, not after.
 let
   inputs = import ../../nixos-common/secrets/secret-inputs.nix;
 
-  # Replace with `[inputs.min] ++ inputs.allUsers` once min's host key exists.
-  recipients = inputs.allUsers;
+  # min's host key is pre-generated and installed via nixos-anywhere --extra-files.
+  recipients = [inputs.min] ++ inputs.allUsers;
 in {
   # The Matrix signing key. MUST be the existing matrix-key.pem migrated from
   # the old host -- a fresh key makes every remote homeserver treat this as a
