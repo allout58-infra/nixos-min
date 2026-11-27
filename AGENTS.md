@@ -9,8 +9,9 @@ Single-host flake for **`min`**, the public-facing Linode that serves
 > this checkout. References to it below point at that local copy. Read it
 > first; it carries the reasoning behind every keep/drop decision here.
 
-**This host does not exist yet.** The config builds, but nothing has been
-deployed. See "Cutover" below.
+**Installed 2026-11-27, not yet serving.** The new Linode runs this config on a
+temporary public IP and is `min` on the tailnet; the old Ubuntu host is
+`min-old` and still holds the public IP. See "Cutover" below.
 
 ## Layout
 
@@ -19,10 +20,10 @@ explicitly in `flake.nix` — there is no auto-import.
 
 | File | Concern |
 |---|---|
-| `configuration.nix` | hostname, GRUB, `stateVersion` |
+| `configuration.nix` | hostname, GRUB, `stateVersion`, Nix trusted users |
 | `hardware.nix` | virtio guest, serial console for LISH |
 | `disko.nix` | **destroys the disk** — read it before any install |
-| `net.nix` | networkd, nftables, tailnet-only SSH, journal cap |
+| `net.nix` | networkd, nftables, tailnet-only SSH, subnet routes, journal cap |
 | `memory.nix` | zram + swapfile + earlyoom |
 | `reverse-proxy.nix` | nginx, ACME DNS-01, all four vhosts |
 | `matrix.nix` | Dendrite + PostgreSQL |
@@ -34,7 +35,15 @@ explicitly in `flake.nix` — there is no auto-import.
 
 ## Deploying
 
-Same as `nixos-media`: on the host, from a checkout.
+From the laptop, building locally and copying the closure over the tailnet.
+This works because `jhollowell` is a Nix trusted user on `min`
+(`configuration.nix`); without that, the daemon rejects the unsigned paths.
+
+```
+nixos-rebuild switch --flake .#min --target-host jhollowell@min --sudo
+```
+
+Or on the host, from a checkout:
 
 ```
 nh os build .      # always build before switching
@@ -45,9 +54,40 @@ The trailing `.` matters — a bare `nh os switch` deploys the last *pushed*
 commit, not your working tree. `programs.nh.flake` is set to
 `github:allout58-infra/nixos-min`.
 
-`nh os switch` can exit non-zero after activation but before setting the boot
-default; verify `/run/current-system` equals
-`/nix/var/nix/profiles/system` afterwards.
+Either command can exit non-zero after the switch has happened: any failing
+activation snippet does it (e.g. agenix unable to decrypt a declared secret),
+and `nixos-rebuild` then misleadingly suggests `--ask-sudo-password`. The
+authoritative check is `/run/current-system` equal to
+`/nix/var/nix/profiles/system`, plus `systemctl --failed`.
+
+### Fresh install (nixos-anywhere)
+
+Done once on 2026-11-27; this is what a reinstall needs.
+
+1. **Linode configuration profile**: kernel **Direct Disk**, and `/dev/sda` the
+   only assigned disk (delete the stock swap disk). The "GRUB 2" kernel mode
+   drops to a bare `grub>` prompt on every boot: Linode's own GRUB looks for
+   `grub.cfg` on an unpartitioned disk, and `disko.nix` lays out GPT with root
+   on partition 2. Any Linode **Cloud Firewall** on the instance must allow
+   TCP 80/443 inbound — it filters before traffic reaches the VM, so nftables
+   counters and `tcpdump` on `enp0s3` show nothing.
+2. **Host key first.** SSH is tailnet-only, so the host must decrypt
+   `tailscale-auth.age` on its first boot or it is reachable only over LISH.
+   Stage `etc/ssh/ssh_host_ed25519_key` in a directory tree mirroring `/`
+   (directories `755` — they are copied verbatim onto the target's `/etc` —
+   key `600`). Its public half must be `min` in
+   `nixos-common/secrets/secret-inputs.nix`; for a new key, update that and
+   rekey **both** repos' secrets before installing.
+3. Install:
+   ```
+   nix run github:nix-community/nixos-anywhere -- --flake .#min \
+     --extra-files <staging-dir> --kexec-extra-flags "--kexec-syscall" \
+     --target-host root@<temporary-ip>
+   ```
+   `--kexec-syscall` is needed from an Ubuntu 26.04 image: its 7.0 kernel
+   enables kexec handover by default, and the default `kexec_file_load`
+   then fails with `Address not available` on the 425 MB installer initrd.
+   The legacy syscall loads it fine.
 
 ### Cross-repo coupling
 
@@ -99,9 +139,26 @@ Note that `nix flake lock` will refuse to write a lock file with that override
   goes through `OTR_*` environment variables, which is the recorder's native
   interface; `ot-recorder --variables` prints what it actually resolved.
 
-- **Backups depend on a machine you do not control.** `arrs` is the only node
-  on the tailnet advertising `192.168.0.0/16`. If it reboots, `min` loses the
-  NAS and restic fails. That is why `alerts.nix` exists.
+- **Backups and OwnTracks depend on a machine you do not control.** `arrs` is
+  the only node on the tailnet advertising `192.168.0.0/16`, and `min` reaches
+  two things through it: the NAS (restic), and the LAN resolver that the
+  tailnet's split-DNS rule sends `home.jameshollowell.com` (the MQTT broker)
+  to. If `arrs` reboots, restic fails and `ot-recorder` crash-loops with
+  `Lookup error`. Both also need `--accept-routes`, which `net.nix` sets;
+  Tailscale on Linux leaves it off by default.
+
+- **`enableACME` alone silently uses HTTP-01.** nginx gives every cert a
+  webroot, and a cert with a webroot ignores
+  `security.acme.defaults.dnsProvider`. `acmeRoot = null` in
+  `reverse-proxy.nix` keeps all four on DNS-01. Check with
+  `nix eval .#nixosConfigurations.min.config.security.acme.certs --apply
+  'builtins.mapAttrs (n: c: c.dnsProvider)'` — every value must be
+  `"cloudflare"`.
+
+- **Alert emails are rate-limited per unit.** `OnFailure=` fires on every
+  `Restart=` cycle, so `alerts.nix` sends at most one email per unit per 6 h
+  and counts the rest. To re-test the email path inside that window, delete
+  `/var/lib/notify-failure/<unit>.sent` first.
 
 - **`photos.` depends on MagicDNS.** `immich-public-proxy` resolves
   `nixos-media` through Tailscale. If photos 502s, check `tailscale status`
@@ -147,6 +204,9 @@ Note that `nix flake lock` will refuse to write a lock file with that override
   `listenAddresses`.** Binding sshd to the tailnet address would make it
   dependent on tailscaled having assigned that address first — a boot-order
   race on a box whose only other door is a serial console.
+- **`jhollowell` is a Nix trusted user** (root-equivalent), so closures built
+  on the laptop can be copied in. It adds nothing: that user already has
+  `NOPASSWD` sudo from `nixos-common`'s users module.
 - **`brandiOTRC.html` is deliberately not in this repo.** It embeds a plaintext
   MQTT password in a base64 config payload.
 
@@ -156,17 +216,14 @@ The runbook lives in the local `INVENTORY.md` §9 plus the plan this repo was
 written from. Short version, and the order matters:
 
 1. Back up the old host and **verify a restore** — it has no backups today.
-2. Provision a 2 GB Linode **in the same datacenter** (the IP swap requires it);
-   set its configuration profile to **GRUB 2**.
-3. `nixos-anywhere` install from this flake.
-4. Add the new host key to `nixos-common/secrets/secret-inputs.nix` and
-   `allSystems`, then rekey — including `restic-repo-password.age`, which is
-   currently encrypted only to `nix-media` and the user keys.
-5. Replace the four placeholder secrets in `secrets/` with real values, and
-   create `fastmail-smtp.age` (a Fastmail SMTP app password, used by
-   `alerts.nix`; it does not exist yet, so the config will not evaluate
-   until it does).
-   **The Dendrite signing key must be the migrated `matrix-key.pem`.**
+2. Provision a 2 GB Linode **in the same datacenter** (the IP swap requires it).
+3. Pre-generate the host key and rekey, then install — "Fresh install" above.
+4. Rename the old tailnet node to `min-old` before the new box first boots, so
+   it joins as `min` rather than `min-1`.
+5. Replace the placeholder secrets in `secrets/` with real values
+   (`agenix -e`). **The Dendrite signing key must be the migrated
+   `matrix-key.pem`**; every other credential is rotated, not copied (local
+   `INVENTORY.md` §6).
 6. Create the `restic` user on the TrueNAS box; `restic init`; back up; restore
    a file.
 7. Verify on the temporary IP: certificates issued, `photos.` resolves
@@ -175,7 +232,6 @@ written from. Short version, and the order matters:
    `k/VngoToj7JT7SHtxhAmXCom6pPLPoaueJTKGz6Rs1Y`. A different key means the
    signing key was not migrated and federation will silently break.
 8. Restore the `dendrite` database; confirm rooms and history.
-9. Rename the old tailnet node to `min-old`; the new box joins as `min`.
-10. **Linode IP swap.** Then run the Matrix federation tester.
-11. Rollback, if needed, is swapping the IP back.
-12. Delete the old instance after ~2 clean weeks including a verified restore.
+9. **Linode IP swap.** Then run the Matrix federation tester.
+10. Rollback, if needed, is swapping the IP back.
+11. Delete the old instance after ~2 clean weeks including a verified restore.

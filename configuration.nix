@@ -2,8 +2,10 @@
   networking.hostName = "min";
   networking.domain = "jameshollowell.com";
 
-  # Linode boots this instance through its configuration profile set to
-  # "GRUB 2", which chainloads the bootloader we install to the disk. The
+  # Linode boots this instance with its configuration profile's kernel set to
+  # "Direct Disk", which runs the GRUB we install to the disk's boot sector.
+  # (The "GRUB 2" mode does NOT work: Linode's own GRUB expects grub.cfg on an
+  # unpartitioned disk and stops at a `grub>` prompt on this GPT layout.) The
   # instance is legacy BIOS -- /sys/firmware/efi does not exist -- so this is
   # grub-pc on the raw device, not systemd-boot like the rest of the fleet.
   # The install target device is NOT set here: disko derives
