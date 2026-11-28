@@ -4,7 +4,7 @@
   ...
 }: let
   nasHost = "192.168.2.20";
-  nasUser = "restic";
+  nasUser = "backup-user";
   repo = "sftp:${nasUser}@${nasHost}:/mnt/tank/backup/min";
 
   sshKey = config.age.secrets."restic-ssh-key".path;
