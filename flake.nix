@@ -62,6 +62,7 @@
         nixos-common.nixosModules.net.firewall
         nixos-common.nixosModules.net.tailscale
         nixos-common.nixosModules.security.audit
+        nixos-common.nixosModules.workloads.alerts
       ];
     };
 
